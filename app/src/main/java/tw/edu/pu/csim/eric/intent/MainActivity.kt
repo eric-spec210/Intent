@@ -3,9 +3,11 @@ package tw.edu.pu.csim.eric.intent
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,11 +17,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.isGranted
+import com.google.accompanist.permissions.rememberPermissionState
+import com.google.accompanist.permissions.shouldShowRationale
 import tw.edu.pu.csim.eric.intent.ui.theme.IntentTheme
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,13 +44,52 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun MainScreen(modifier: Modifier = Modifier) {
     // 取得 Compose 目前的 Context
     val context = LocalContext.current
+    // 宣告權限狀態
+    val cameraPermissionState = rememberPermissionState(
+        android.Manifest.permission.CAMERA
+    )
 
-    Column(modifier = modifier){
+
+    Column(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+
+    ){
         Text(text = "這是第一個 Activity 畫面！")
+        when {
+            // 情況 A：已授權
+            cameraPermissionState.status.isGranted -> {
+                Text("✅ 權限已允許，可以使用相機！")
+            }
+
+            // 情況 B：使用者點過拒絕 (Rationale = true)
+            // 代表需要向使用者解釋為什麼需要這個權限，再讓他們點一次
+            cameraPermissionState.status.shouldShowRationale -> {
+                Text("⚠️ 需要相機權限才能自拍及辨識。")
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = { cameraPermissionState.launchPermissionRequest() }
+                ) {
+                    Text("再次請求授權")
+                }
+            }
+            // 情況 C：初次開啟 App 或是其他未授權狀態
+            else -> {
+                Button(
+                    onClick = { cameraPermissionState.launchPermissionRequest() }
+                ) {
+                    Text("請求相機權限")
+                }
+            }
+
+        }
+
 
         Button(
             onClick = {
@@ -69,6 +115,20 @@ fun MainScreen(modifier: Modifier = Modifier) {
             context.startActivity(intent)
         }) {
             Text("開啟 靜宜大學 首頁")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = {
+            val intent = Intent().apply {
+                action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                data = Uri.fromParts(
+                    "package",
+                    context.packageName,
+                    null
+                )
+            }
+            context.startActivity(intent)
+        }) {
+            Text("開啟本 App 設定頁")
         }
 
     }
